@@ -1,0 +1,9 @@
+decompiled/
+build/
+tools/
+*.unsigned.apk
+*_unsigned.apk
+*_aligned.apk
+*.keystore
+*.jks
+*.apk
