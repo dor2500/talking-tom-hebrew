@@ -22,10 +22,14 @@ import java.util.Locale;
 import java.util.Random;
 
 /**
- * Built-in Israeli "Ars" (ערס) persona mode and modern Android UX enhancements
- * for Talking Tom Cat 2.7 Hebrew Edition.
+ * Built-in Israeli "Ars" (ערס) persona mode v2 and modern Android UX enhancements
+ * for Talking Tom Cat Hebrew Edition.
  */
 public final class ArsModeHelper {
+
+    private static final int MODE_HEAVY = 0;
+    private static final int MODE_FAST = 1;
+    private static final int MODE_OFF = 2;
 
     private static final String[] ARS_LINES = new String[] {
         "אחי, מה אתה מדבר אליי בטון הזה? תוריד הילוך כפרה",
@@ -52,16 +56,32 @@ public final class ArsModeHelper {
         "אחי, אתה מדבר כאילו סגרת עסקה בבורסה, תירגע",
         "וואלה אחי, אפילו לארי הציפור מדבר יותר לעניין ממך",
         "תגיד, יש לך אישור מהעירייה לחפור ככה?",
-        "יא תותח, סוף סוף מישהו שמדבר בשפה שלי"
+        "יא תותח, סוף סוף מישהו שמדבר בשפה שלי",
+        "שמע, אני יושב פה על הספה כמו מלך, אל תהרוס לי ת'ווייב",
+        "איזה דיבור של מישהו שלא שם חריף בפיתה, בחייאת",
+        "אחי, אתה מדבר אליי או שאתה מקליט פודקאסט?",
+        "וואלק אם היית גר בשכונה שלי, היית מקבל כבוד של ראש עיר",
+        "תביא רגע כיף, אבל אל תיגע לי בזנב יא מניאק",
+        "כפרה, תן איזה משפט חזק יותר, זה היה חלש מדי",
+        "מי לימד אותך לדבר ככה? בטח חתול רחוב בלי תעודות",
+        "יא זלמה, שמעתי שטויות בחיים, אבל זה שבר שיא",
+        "אח שלי גיבור, תן לי דקה לעכל מה שאמרת הרגע",
+        "שמע, יש לך קול של בוקר לפני הקפה השחור",
+        "עזוב שטויות, בוא נזמין לאפה ונשכח שדיברת ככה",
+        "יא צדיק, תמשיך לדבר, אני כבר מחייג לרב",
+        "אחי, אתה חם היום, תיזהר לא לשרוף לי את הפרווה",
+        "וואלה קלעת בול, כמעט נתתי לך את הכתר שלי",
+        "דבר איתי תכלס, בלי סיבובים, אני חתול עסוק",
+        "נשמה, תלחץ על העוגה ותן לי לזרוק משהו על המסך",
+        "יא אח יקר, אתה והטלפון שלך זה צמד שלא מהעולם הזה"
     };
 
     private static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
     private static final Random RANDOM = new Random();
 
-    private static Activity sActivity;
     private static TextToSpeech sTts;
     private static boolean sTtsReady = false;
-    private static boolean sArsEnabled = true;
+    private static int sMode = MODE_HEAVY;
     private static int sLastIndex = -1;
     private static long sLastTriggerMs = 0L;
 
@@ -73,14 +93,10 @@ public final class ArsModeHelper {
     private ArsModeHelper() {
     }
 
-    /**
-     * Called from Main.onCreate() after setContentView / layout initialization.
-     */
     public static void attach(final Activity activity) {
         if (activity == null) {
             return;
         }
-        sActivity = activity;
         applyModernDisplayTweaks(activity);
         initTts(activity);
 
@@ -121,12 +137,27 @@ public final class ArsModeHelper {
                         if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
                             res = sTts.setLanguage(new Locale("iw", "IL"));
                         }
-                        sTts.setPitch(0.82f);
-                        sTts.setSpeechRate(1.06f);
+                        applyVoiceProfile();
                         sTtsReady = (res != TextToSpeech.LANG_MISSING_DATA && res != TextToSpeech.LANG_NOT_SUPPORTED);
                     }
                 }
             });
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static void applyVoiceProfile() {
+        if (sTts == null) {
+            return;
+        }
+        try {
+            if (sMode == MODE_FAST) {
+                sTts.setPitch(0.90f);
+                sTts.setSpeechRate(1.22f);
+            } else {
+                sTts.setPitch(0.78f);
+                sTts.setSpeechRate(1.04f);
+            }
         } catch (Throwable ignored) {
         }
     }
@@ -141,21 +172,23 @@ public final class ArsModeHelper {
             FrameLayout overlay = new FrameLayout(activity);
             overlay.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
 
-            // Top bar with Ars Mode toggle + instant roast button
             LinearLayout topBar = new LinearLayout(activity);
             topBar.setOrientation(LinearLayout.HORIZONTAL);
             topBar.setGravity(Gravity.CENTER_VERTICAL);
             int pad = dp(activity, 8);
-            topBar.setPadding(pad, dp(activity, 28), pad, pad);
+            topBar.setPadding(pad, dp(activity, 34), pad, pad);
 
-            sToggleBtn = createPillButton(activity, "😎 מצב ערס: פעיל", Color.parseColor("#CC1A1A1A"), Color.parseColor("#FFD700"));
+            sToggleBtn = createPillButton(activity, "😎 ערס: כבד", Color.parseColor("#CC141414"), Color.parseColor("#FFD700"));
             sToggleBtn.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    sArsEnabled = !sArsEnabled;
+                    sMode = (sMode + 1) % 3;
+                    applyVoiceProfile();
                     updateToggleUi();
-                    if (sArsEnabled) {
-                        showBubbleAndSpeak("יאללה, מצב ערס נדלק! דבר אליי אחי");
+                    if (sMode == MODE_HEAVY) {
+                        showBubbleAndSpeak("מצב ערס כבד פעיל, דבר אליי יפה אחי");
+                    } else if (sMode == MODE_FAST) {
+                        showBubbleAndSpeak("מצב ערס עצבני! יאללה שחרר משפט");
                     } else {
                         hideBubble();
                     }
@@ -186,7 +219,6 @@ public final class ArsModeHelper {
             );
             overlay.addView(topBar, barLp);
 
-            // Comic speech bubble
             sSpeechBubble = new TextView(activity);
             sSpeechBubble.setTextColor(Color.parseColor("#111111"));
             sSpeechBubble.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
@@ -197,18 +229,24 @@ public final class ArsModeHelper {
             sSpeechBubble.setPadding(bPadH, bPadV, bPadH, bPadV);
 
             GradientDrawable bubbleBg = new GradientDrawable();
-            bubbleBg.setColor(Color.parseColor("#F5FFFFFF"));
+            bubbleBg.setColor(Color.parseColor("#F7FFFFFF"));
             bubbleBg.setCornerRadius(dp(activity, 18));
             bubbleBg.setStroke(dp(activity, 2), Color.parseColor("#FFD700"));
             sSpeechBubble.setBackground(bubbleBg);
             sSpeechBubble.setVisibility(View.GONE);
+            sSpeechBubble.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    hideBubble();
+                }
+            });
 
             FrameLayout.LayoutParams bubbleLp = new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT,
                     Gravity.TOP | Gravity.CENTER_HORIZONTAL
             );
-            bubbleLp.topMargin = dp(activity, 76);
+            bubbleLp.topMargin = dp(activity, 82);
             bubbleLp.leftMargin = dp(activity, 20);
             bubbleLp.rightMargin = dp(activity, 20);
             overlay.addView(sSpeechBubble, bubbleLp);
@@ -232,7 +270,7 @@ public final class ArsModeHelper {
         GradientDrawable gd = new GradientDrawable();
         gd.setColor(bgColor);
         gd.setCornerRadius(dp(activity, 20));
-        gd.setStroke(dp(activity, 1), Color.parseColor("#66FFD700"));
+        gd.setStroke(dp(activity, 1), Color.parseColor("#88FFD700"));
         tv.setBackground(gd);
         return tv;
     }
@@ -241,24 +279,24 @@ public final class ArsModeHelper {
         if (sToggleBtn == null) {
             return;
         }
-        if (sArsEnabled) {
-            sToggleBtn.setText("😎 מצב ערס: פעיל");
+        if (sMode == MODE_HEAVY) {
+            sToggleBtn.setText("😎 ערס: כבד");
             sToggleBtn.setTextColor(Color.parseColor("#FFD700"));
+        } else if (sMode == MODE_FAST) {
+            sToggleBtn.setText("⚡ ערס: מהיר");
+            sToggleBtn.setTextColor(Color.parseColor("#FF8C00"));
         } else {
-            sToggleBtn.setText("😇 מצב ערס: כבוי");
+            sToggleBtn.setText("😇 ערס: כבוי");
             sToggleBtn.setTextColor(Color.LTGRAY);
         }
     }
 
-    /**
-     * Called from Listener.run() right when Tom finishes repeating what the user said.
-     */
     public static void onTomFinishedRepeating() {
-        if (!sArsEnabled) {
+        if (sMode == MODE_OFF) {
             return;
         }
         long now = System.currentTimeMillis();
-        if (now - sLastTriggerMs < 2500L) {
+        if (now - sLastTriggerMs < 2400L) {
             return;
         }
         sLastTriggerMs = now;
@@ -267,11 +305,11 @@ public final class ArsModeHelper {
             public void run() {
                 triggerArsResponse(false);
             }
-        }, 350L);
+        }, 300L);
     }
 
     private static void triggerArsResponse(boolean force) {
-        if (!force && !sArsEnabled) {
+        if (!force && sMode == MODE_OFF) {
             return;
         }
         int idx;
@@ -290,7 +328,7 @@ public final class ArsModeHelper {
                     sSpeechBubble.setText("💬 " + line);
                     sSpeechBubble.setVisibility(View.VISIBLE);
                     AlphaAnimation anim = new AlphaAnimation(0.0f, 1.0f);
-                    anim.setDuration(220L);
+                    anim.setDuration(200L);
                     sSpeechBubble.startAnimation(anim);
 
                     if (sHideBubbleRunnable != null) {
@@ -302,11 +340,12 @@ public final class ArsModeHelper {
                             hideBubble();
                         }
                     };
-                    MAIN_HANDLER.postDelayed(sHideBubbleRunnable, 4800L);
+                    MAIN_HANDLER.postDelayed(sHideBubbleRunnable, 5000L);
                 }
 
                 try {
                     if (sTts != null && sTtsReady) {
+                        applyVoiceProfile();
                         if (Build.VERSION.SDK_INT >= 21) {
                             sTts.speak(line, TextToSpeech.QUEUE_FLUSH, null, "ars_line");
                         } else {
